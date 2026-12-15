@@ -8,11 +8,13 @@ from django.core.management.base import CommandError
 
 from apps.quiz import constants as C
 from apps.quiz.models import Category, Choice, Question
-from apps.quiz.question_bank import load_categories
+from apps.quiz.question_bank import QUESTIONS_DIR, load_categories
 
 pytestmark = pytest.mark.django_db
 
 ALL_SLUGS = {c.slug for c in load_categories()}
+BANK_SLUGS = {path.stem for path in QUESTIONS_DIR.glob("*.json")}
+NO_BANK_SLUG = sorted(ALL_SLUGS - BANK_SLUGS)[0]  # some category still without a bank file
 
 
 def run(command: str, *args, **kwargs) -> tuple[str, str]:
@@ -48,7 +50,7 @@ def test_categories_without_questions_stay_inactive():
     run("seed_questions")
 
     inactive = set(Category.objects.filter(is_active=False).values_list("slug", flat=True))
-    assert inactive == ALL_SLUGS - {"python"}
+    assert inactive == ALL_SLUGS - BANK_SLUGS
 
 
 def test_seed_twice_without_flag_is_an_error():
@@ -56,17 +58,17 @@ def test_seed_twice_without_flag_is_an_error():
 
     with pytest.raises(CommandError, match="zaten soru var"):
         run("seed_questions")
-    assert Question.objects.count() == C.POOL_SIZE_PER_CATEGORY
+    assert Question.objects.count() == C.POOL_SIZE_PER_CATEGORY * len(BANK_SLUGS)
 
 
 def test_seed_if_empty_skips_existing_and_keeps_admin_edits():
-    run("seed_questions")
+    run("seed_questions", category=["python"])
     python = Category.objects.get(slug="python")
     python.name = "Python 3"
     python.save()
     Question.objects.filter(category=python).update(is_active=False)
 
-    out, _ = run("seed_questions", if_empty=True)
+    out, _ = run("seed_questions", category=["python"], if_empty=True)
 
     python.refresh_from_db()
     assert python.name == "Python 3"
@@ -96,8 +98,55 @@ def test_placeholders_fill_missing_categories(settings):
     assert Category.objects.filter(is_active=True).count() == len(ALL_SLUGS)
     for category in Category.objects.all():
         assert category.questions.count() == C.POOL_SIZE_PER_CATEGORY
+    no_bank = Category.objects.get(slug=NO_BANK_SLUG)
+    assert no_bank.questions.filter(text__startswith="[Yer tutucu]").count() == 40
     js = Category.objects.get(slug="javascript")
-    assert js.questions.filter(text__startswith="[Yer tutucu]").count() == 40
+    assert not js.questions.filter(text__startswith="[Yer tutucu]").exists()
+
+
+def _fill_with_placeholders(slug: str) -> Category:
+    from apps.quiz.management.commands.seed_questions import placeholder_questions
+
+    category = Category.objects.create(slug=slug, name=slug)
+    for item in placeholder_questions(slug):
+        question = Question.objects.create(
+            category=category, text=item.text, difficulty=item.difficulty
+        )
+        Choice.objects.bulk_create(
+            Choice(question=question, text=t, is_correct=(i == item.answer))
+            for i, t in enumerate(item.choices)
+        )
+    return category
+
+
+def test_real_bank_replaces_placeholders():
+    _fill_with_placeholders("python")
+
+    out, _ = run("seed_questions", category=["python"], if_empty=True)
+
+    assert "python: 40 yer tutucu soru silindi." in out
+    assert "python: 40 soru yüklendi (dosya)." in out
+    assert not Question.objects.filter(text__startswith="[Yer tutucu]").exists()
+    assert Question.objects.filter(category__slug="python").count() == C.POOL_SIZE_PER_CATEGORY
+
+
+def test_placeholders_used_in_games_are_not_deleted():
+    from tests.factories import make_game, make_game_question
+
+    python = _fill_with_placeholders("python")
+    make_game_question(make_game(python), 0, python.questions.first())
+
+    with pytest.raises(CommandError, match="oyunlarda kullanılmış"):
+        run("seed_questions", category=["python"])
+
+
+def test_real_questions_are_never_replaced():
+    run("seed_questions", category=["python"])
+    Question.objects.filter(category__slug="python").update(text="Admin'de düzenlendi")
+
+    run("seed_questions", category=["python"], if_empty=True)
+
+    assert Question.objects.filter(text="Admin'de düzenlendi").count() == C.POOL_SIZE_PER_CATEGORY
 
 
 # --- check_questions ------------------------------------------------------------
@@ -109,7 +158,7 @@ def test_check_passes_after_seed():
     out, err = run("check_questions")
 
     assert "python: 40 soru, geçerli." in out
-    assert "javascript: pasif, atlandı" in out
+    assert f"{NO_BANK_SLUG}: pasif, atlandı" in out
     assert "Soru havuzu geçerli." in out
     assert err == ""
 
@@ -145,7 +194,7 @@ def test_check_warns_on_placeholders_and_strict_fails(settings):
     run("seed_questions", placeholders=True)
 
     _, err = run("check_questions")
-    assert "javascript: 40 yer tutucu soru var." in err
+    assert f"{NO_BANK_SLUG}: 40 yer tutucu soru var." in err
 
     with pytest.raises(CommandError, match="yer tutucu"):
         run("check_questions", strict=True)

@@ -2,6 +2,8 @@
 
 import contextlib
 import io
+import shutil
+import subprocess
 from collections import Counter
 
 import pytest
@@ -31,7 +33,7 @@ def test_categories_file():
 
 def test_every_bank_file_belongs_to_a_category():
     assert set(BANK_SLUGS) <= {category.slug for category in CATEGORIES}
-    assert "python" in BANK_SLUGS
+    assert {"python", "javascript"} <= set(BANK_SLUGS)
 
 
 @pytest.mark.parametrize("slug", BANK_SLUGS)
@@ -49,26 +51,53 @@ def test_bank_difficulty_mix(slug):
     assert dict(counts) == C.POOL_DIFFICULTY_MIX
 
 
-def _run(code: str) -> str:
+# --- Code questions: the marked answer must be the real output -----------------
+# Multi-line output is joined with ", " (e.g. "2, 1"); an exception means "Hata verir".
+
+NODE = shutil.which("node")
+
+
+def _run_python(code: str) -> str:
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
             exec(code, {})  # noqa: S102 - our own reviewed question bank
     except Exception:
         return "Hata verir"
-    return out.getvalue().rstrip("\n")
+    return ", ".join(out.getvalue().rstrip("\n").split("\n"))
 
 
-PYTHON_CODE_QUESTIONS = [
-    pytest.param(q, id=f"python-{n}")
-    for n, q in enumerate(load_questions(questions_file("python")), start=1)
+def _run_javascript(code: str) -> str:
+    if NODE is None:
+        pytest.skip("node bulunamadı")
+    result = subprocess.run(  # noqa: S603 - fixed binary, our own question bank
+        [NODE, "-e", code], capture_output=True, text=True, encoding="utf-8", timeout=10
+    )
+    if result.returncode != 0:
+        return "Hata verir"
+    return ", ".join(result.stdout.rstrip("\n").split("\n"))
+
+
+RUNNERS = {"python": _run_python, "javascript": _run_javascript}
+
+CODE_QUESTIONS = [
+    pytest.param(slug, q, id=f"{slug}-{n}")
+    for slug in BANK_SLUGS
+    if slug in RUNNERS
+    for n, q in enumerate(load_questions(questions_file(slug)), start=1)
     if q.code
 ]
 
 
-@pytest.mark.parametrize("question", PYTHON_CODE_QUESTIONS)
-def test_python_code_answer_is_the_real_output(question: QuestionData):
-    output = _run(question.code)
+def test_every_bank_with_code_has_a_runner():
+    for slug in BANK_SLUGS:
+        if any(q.code for q in load_questions(questions_file(slug))) and slug not in RUNNERS:
+            pytest.fail(f"{slug}: kod soruları var ama çalıştırıcı yok")
+
+
+@pytest.mark.parametrize(("slug", "question"), CODE_QUESTIONS)
+def test_code_answer_is_the_real_output(slug: str, question: QuestionData):
+    output = RUNNERS[slug](question.code)
 
     assert output == question.choices[question.answer]
     wrong = [c for i, c in enumerate(question.choices) if i != question.answer]

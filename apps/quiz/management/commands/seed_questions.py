@@ -6,12 +6,14 @@
   Without --if-empty, a category that already has questions is an error;
   with --if-empty (used by the pre-deploy job) it is skipped silently.
 - --placeholders (development only) fills categories that have no bank file
-  yet with generated placeholder questions.
+  yet with generated placeholder questions. Once a real bank file exists for
+  such a category, its placeholders are replaced by the real questions.
 """
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import ProtectedError
 
 from apps.quiz import constants as C
 from apps.quiz.models import Category, Choice, Question
@@ -124,6 +126,22 @@ class Command(BaseCommand):
         if not questions:
             self.stdout.write(f"{label}soru dosyası yok, atlandı.")
             return
+
+        existing = category.questions.all()
+        only_placeholders = (
+            existing.exists() and not existing.exclude(text__startswith=PLACEHOLDER_PREFIX).exists()
+        )
+        if source == "dosya" and only_placeholders:
+            # A real bank file arrived for a category filled with placeholders (development).
+            try:
+                deleted = existing.count()
+                existing.delete()
+            except ProtectedError as exc:
+                raise CommandError(
+                    f"{label}yer tutucu sorular oyunlarda kullanılmış, silinemedi. "
+                    "Yerel veritabanını sıfırlayın (docker compose down -v)."
+                ) from exc
+            self.stdout.write(f"{label}{deleted} yer tutucu soru silindi.")
 
         if category.questions.exists():
             if if_empty:
