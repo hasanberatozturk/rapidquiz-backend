@@ -7,6 +7,7 @@ import subprocess
 from collections import Counter
 
 import pytest
+from django.db import DatabaseError, connection, transaction
 
 from apps.quiz import constants as C
 from apps.quiz.question_bank import (
@@ -33,7 +34,7 @@ def test_categories_file():
 
 def test_every_bank_file_belongs_to_a_category():
     assert set(BANK_SLUGS) <= {category.slug for category in CATEGORIES}
-    assert {"python", "javascript"} <= set(BANK_SLUGS)
+    assert {"python", "javascript", "veritabani"} <= set(BANK_SLUGS)
 
 
 @pytest.mark.parametrize("slug", BANK_SLUGS)
@@ -52,7 +53,8 @@ def test_bank_difficulty_mix(slug):
 
 
 # --- Code questions: the marked answer must be the real output -----------------
-# Multi-line output is joined with ", " (e.g. "2, 1"); an exception means "Hata verir".
+# Multi-line output (or a multi-column SQL row) is joined with ", " (e.g. "2, 1");
+# an error means "Hata verir".
 
 NODE = shutil.which("node")
 
@@ -78,10 +80,41 @@ def _run_javascript(code: str) -> str:
     return ", ".join(result.stdout.rstrip("\n").split("\n"))
 
 
-RUNNERS = {"python": _run_python, "javascript": _run_javascript}
+def _format_sql_value(value) -> str:
+    """Render a value the way psql shows it: NULL, true/false, plain numbers."""
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _run_sql(code: str) -> str:
+    """Run on the PostgreSQL test database; single-row results only."""
+    if connection.vendor != "postgresql":
+        pytest.skip("SQL soruları PostgreSQL ile doğrulanır")
+    try:
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(code)
+            rows = cursor.fetchall()
+    except DatabaseError:
+        return "Hata verir"
+    if not rows:
+        return "Satır dönmez"
+    assert len(rows) == 1, "SQL soruları tek satır döndürmeli"
+    return ", ".join(_format_sql_value(value) for value in rows[0])
+
+
+RUNNERS = {"python": _run_python, "javascript": _run_javascript, "veritabani": _run_sql}
+NEEDS_DB = {"veritabani"}
 
 CODE_QUESTIONS = [
-    pytest.param(slug, q, id=f"{slug}-{n}")
+    pytest.param(
+        slug,
+        q,
+        id=f"{slug}-{n}",
+        marks=[pytest.mark.django_db] if slug in NEEDS_DB else [],
+    )
     for slug in BANK_SLUGS
     if slug in RUNNERS
     for n, q in enumerate(load_questions(questions_file(slug)), start=1)
