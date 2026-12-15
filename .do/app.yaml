@@ -51,8 +51,8 @@ jobs:
       repo: <hesap>/rapidquiz-api
       branch: main
     dockerfile_path: Dockerfile
-    # TODO: append `&& python manage.py seed_questions --if-empty` once the command exists.
-    run_command: python manage.py migrate --noinput
+    # Loads question bank categories that have no questions yet; admin edits are kept.
+    run_command: sh -c "python manage.py migrate --noinput && python manage.py seed_questions --if-empty"
 
   # TODO: enable once the expire_games command exists.
   # - name: expire-games

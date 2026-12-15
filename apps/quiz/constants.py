@@ -7,6 +7,16 @@ POOL_SIZE_PER_CATEGORY = 40
 CHOICES_PER_QUESTION = 4
 CHOICE_TEXT_MAX_LENGTH = 200
 
+# Target difficulty mix of a category's pool (easy, medium, hard) and of one game.
+POOL_DIFFICULTY_MIX = {1: 14, 2: 16, 3: 10}
+GAME_DIFFICULTY_MIX = {1: 7, 2: 8, 3: 5}
+
+# Readability limits for the question bank: a question must be readable in 5 s.
+QUESTION_TEXT_MAX_LENGTH = 100
+CODE_MAX_LINES = 2
+CODE_LINE_MAX_LENGTH = 50
+CHOICE_DISPLAY_MAX_LENGTH = 40
+
 # A game
 QUESTIONS_PER_GAME = 20
 GAME_TTL = timedelta(minutes=30)

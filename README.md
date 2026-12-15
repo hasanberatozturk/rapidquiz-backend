@@ -13,6 +13,7 @@ python -m venv .venv
 pip install -r requirements/dev.txt
 docker compose up -d db           # PostgreSQL 18 on localhost:5432
 python manage.py migrate
+python manage.py seed_questions --placeholders   # real banks + placeholders for the rest
 python manage.py runserver
 ```
 
@@ -24,6 +25,23 @@ Copy `.env.example` to `.env` to override them.
 - Admin: http://localhost:8000/yonetim/ (`DJANGO_ADMIN_URL`)
 
 To run everything in containers instead: `docker compose up`.
+
+## Question bank
+
+Questions live in `apps/quiz/fixtures/`: `categories.json` and one
+`questions/<slug>.json` per category (40 questions, 14 easy / 16 medium / 10 hard).
+The format is described at the top of `apps/quiz/question_bank.py`.
+
+- `python manage.py seed_questions` loads categories and the questions of every
+  category that has none yet. `--if-empty` skips filled categories silently
+  (used by the pre-deploy job), so edits made in the admin are never overwritten.
+- `--placeholders` (DEBUG only) fills categories without a bank file with
+  placeholder questions for development.
+- `python manage.py check_questions` verifies that every active category has exactly
+  40 active questions with 4 choices and 1 correct answer (`--strict` also fails
+  on warnings such as placeholders).
+- `pytest tests/test_question_bank.py` validates the files and runs every Python
+  code question to make sure the marked answer is the real output.
 
 ## Checks
 
