@@ -34,7 +34,7 @@ def test_categories_file():
 
 def test_every_bank_file_belongs_to_a_category():
     assert set(BANK_SLUGS) <= {category.slug for category in CATEGORIES}
-    assert {"python", "javascript", "veritabani"} <= set(BANK_SLUGS)
+    assert {"python", "javascript", "veritabani", "ag-guvenlik"} <= set(BANK_SLUGS)
 
 
 @pytest.mark.parametrize("slug", BANK_SLUGS)
