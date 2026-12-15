@@ -1,0 +1,7 @@
+[
+  {"slug": "python", "name": "Python", "icon": "python", "color": "#3B82F6"},
+  {"slug": "javascript", "name": "JavaScript", "icon": "javascript", "color": "#FACC15"},
+  {"slug": "veritabani", "name": "Veritabanı ve SQL", "icon": "database", "color": "#FB923C"},
+  {"slug": "ag-guvenlik", "name": "Ağ ve Güvenlik", "icon": "shield", "color": "#22C55E"},
+  {"slug": "algoritma", "name": "Algoritma ve Veri Yapıları", "icon": "algorithm", "color": "#EC4899"}
+]

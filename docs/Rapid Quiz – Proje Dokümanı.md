@@ -312,7 +312,7 @@ Frontend, Vue 3 ile tek sayfalık (SPA) uygulama olarak yazılır; tüm ekranlar
 **Klasör yapısı (özet)**
 
 ```text
-rapidquiz-web/
+rapidquiz-frontend/
   src/
     api/          # tipli API istemcisi
     components/   # CategoryCard, TimerBar, ChoiceButton, Leaderboard
@@ -371,13 +371,13 @@ Proje iki bağımsız repodan oluşur; ikisi de yalnızca API sözleşmesi üzer
 
 | Repo | İçerik | Teknoloji |
 | --- | --- | --- |
-| `rapidquiz-api` | REST API, admin paneli, soru seed'leri | Python 3.14, Django 5.2 LTS, Django REST Framework 3.18, PostgreSQL 18 |
-| `rapidquiz-web` | Web arayüzü | Vue 3.5, Vite 8, TypeScript, Node.js LTS |
+| `rapidquiz-backend` | REST API, admin paneli, soru seed'leri | Python 3.14, Django 5.2 LTS, Django REST Framework 3.18, PostgreSQL 18 |
+| `rapidquiz-frontend` | Web arayüzü | Vue 3.5, Vite 8, TypeScript, Node.js LTS |
 
 **Backend klasör yapısı (özet)**
 
 ```text
-rapidquiz-api/
+rapidquiz-backend/
   config/            # settings (base/dev/prod), urls, wsgi
   apps/quiz/
     models.py        # Category, Question, Choice, Game, GameQuestion, Score
@@ -420,10 +420,10 @@ Kullanıcı hem web'e hem API'ye HTTPS ile bağlanır; migrasyon ve zamanlanmı�
 
 | Parça | App Platform bileşeni | Repo | Ayar |
 | --- | --- | --- | --- |
-| Web | Static site | `rapidquiz-web` | Derleme: `npm ci && npm run build`, çıktı: `dist`. Bulunamayan adresler `index.html`'e düşer (Vue Router) |
-| API | Servis (Dockerfile) | `rapidquiz-api` | gunicorn, iç port 8080, sağlık kontrolü `/api/v1/health/` |
-| Migrasyon | Job, PRE\_DEPLOY | `rapidquiz-api` | Her dağıtımdan önce `migrate` çalışır; başarısız olursa yeni sürüm yayına alınmaz |
-| Süresi dolan oyunlar | Job, SCHEDULED | `rapidquiz-api` | `expire_games` komutu her 15 dakikada |
+| Web | Static site | `rapidquiz-frontend` | Derleme: `npm ci && npm run build`, çıktı: `dist`. Bulunamayan adresler `index.html`'e düşer (Vue Router) |
+| API | Servis (Dockerfile) | `rapidquiz-backend` | gunicorn, iç port 8080, sağlık kontrolü `/api/v1/health/` |
+| Migrasyon | Job, PRE\_DEPLOY | `rapidquiz-backend` | Her dağıtımdan önce `migrate` çalışır; başarısız olursa yeni sürüm yayına alınmaz |
+| Süresi dolan oyunlar | Job, SCHEDULED | `rapidquiz-backend` | `expire_games` komutu her 15 dakikada |
 | Veritabanı | Yönetilen PostgreSQL 18 |  | Production'da ayrı cluster, staging'de geliştirme veritabanı |
 
 **Backend Dockerfile**
@@ -518,7 +518,7 @@ Web tarafında tek değişken vardır: `VITE_API_URL` (derleme zamanında verili
 **App Platform uygulama tanımı: API (`.do/app.yaml`)**
 
 ```yaml
-name: rapidquiz-api
+name: rapidquiz-backend
 region: fra
 databases:
   - name: db
@@ -528,7 +528,7 @@ databases:
 services:
   - name: api
     github:
-      repo: <hesap>/rapidquiz-api
+      repo: <hesap>/rapidquiz-backend
       branch: main
       deploy_on_push: true
     dockerfile_path: Dockerfile
@@ -554,7 +554,7 @@ jobs:
   - name: migrate
     kind: PRE_DEPLOY
     github:
-      repo: <hesap>/rapidquiz-api
+      repo: <hesap>/rapidquiz-backend
       branch: main
     dockerfile_path: Dockerfile
     run_command: sh -c "python manage.py migrate --noinput && python manage.py seed_questions --if-empty"
@@ -565,7 +565,7 @@ jobs:
       cron: "*/15 * * * *"
       time_zone: Europe/Istanbul
     github:
-      repo: <hesap>/rapidquiz-api
+      repo: <hesap>/rapidquiz-backend
       branch: main
     dockerfile_path: Dockerfile
     run_command: python manage.py expire_games
@@ -577,12 +577,12 @@ jobs:
 **App Platform uygulama tanımı: Web**
 
 ```yaml
-name: rapidquiz-web
+name: rapidquiz-frontend
 region: fra
 static_sites:
   - name: web
     github:
-      repo: <hesap>/rapidquiz-web
+      repo: <hesap>/rapidquiz-frontend
       branch: main
       deploy_on_push: true
     build_command: npm ci && npm run build

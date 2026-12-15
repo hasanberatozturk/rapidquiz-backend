@@ -1,5 +1,5 @@
 [project]
-name = "rapidquiz-api"
+name = "rapidquiz-backend"
 version = "0.1.0"
 description = "Rapid Quiz REST API"
 requires-python = ">=3.14"
@@ -13,7 +13,7 @@ extend-exclude = ["apps/*/migrations"]
 select = ["E", "W", "F", "I", "B", "UP", "DJ", "SIM", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106", "S311"]
 "config/settings/*.py" = ["S105"]
 
 [tool.ruff.lint.isort]
@@ -23,7 +23,8 @@ known-first-party = ["apps", "config"]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py", "tests.py"]
 testpaths = ["tests", "apps"]
-addopts = "-ra"
+addopts = "-ra --strict-markers"
+markers = ["all_banks: seed_questions sees every question bank file (tests/test_commands.py)"]
 filterwarnings = ["ignore:No directory at:UserWarning:django.core.handlers.base"]
 
 [tool.coverage.run]

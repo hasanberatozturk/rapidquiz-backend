@@ -4,7 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from .env import env_bool, env_list, env_str
+from .env import env_bool, env_int, env_list, env_str
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -107,6 +107,9 @@ REST_FRAMEWORK = {
         "game_start": "20/min",
         "game_submit": "10/min",
     },
+    # Behind a load balancer the client IP is in X-Forwarded-For; without this all
+    # clients would share the proxy's IP and one throttle bucket. 0 = no proxy.
+    "NUM_PROXIES": env_int("DRF_NUM_PROXIES", default=0) or None,
 }
 
 SPECTACULAR_SETTINGS = {
