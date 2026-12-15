@@ -1,0 +1,67 @@
+# DigitalOcean App Platform spec for the API (docs §12).
+# Values in <...> are filled in when the app is created; secrets are set in the dashboard.
+name: rapidquiz-api
+region: fra
+
+databases:
+  - name: db
+    engine: PG
+    version: "18"
+    production: false   # production: true and cluster_name are set for the production app
+
+# App-level envs apply to the service and every job.
+envs:
+  - key: DJANGO_SETTINGS_MODULE
+    value: config.settings.prod
+  - key: DJANGO_SECRET_KEY
+    type: SECRET
+    value: <gizli-deger>
+  - key: DATABASE_URL
+    scope: RUN_TIME
+    value: ${db.DATABASE_URL}
+  - key: DJANGO_DEBUG
+    value: "False"
+  - key: ALLOWED_HOSTS
+    value: api.rapidquiz.app
+  - key: CORS_ALLOWED_ORIGINS
+    value: https://rapidquiz.app
+  - key: CSRF_TRUSTED_ORIGINS
+    value: https://api.rapidquiz.app
+  - key: DJANGO_ADMIN_URL
+    type: SECRET
+    value: <gizli-admin-yolu>/
+
+services:
+  - name: api
+    github:
+      repo: <hesap>/rapidquiz-api
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    http_port: 8080
+    instance_size_slug: basic-xxs
+    instance_count: 1
+    health_check:
+      http_path: /api/v1/health/
+
+jobs:
+  - name: migrate
+    kind: PRE_DEPLOY
+    github:
+      repo: <hesap>/rapidquiz-api
+      branch: main
+    dockerfile_path: Dockerfile
+    # TODO: append `&& python manage.py seed_questions --if-empty` once the command exists.
+    run_command: python manage.py migrate --noinput
+
+  # TODO: enable once the expire_games command exists.
+  # - name: expire-games
+  #   kind: SCHEDULED
+  #   schedule:
+  #     cron: "*/15 * * * *"
+  #     time_zone: Europe/Istanbul
+  #   github:
+  #     repo: <hesap>/rapidquiz-api
+  #     branch: main
+  #   dockerfile_path: Dockerfile
+  #   run_command: python manage.py expire_games
