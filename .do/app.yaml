@@ -54,14 +54,13 @@ jobs:
     # Loads question bank categories that have no questions yet; admin edits are kept.
     run_command: sh -c "python manage.py migrate --noinput && python manage.py seed_questions --if-empty"
 
-  # TODO: enable once the expire_games command exists.
-  # - name: expire-games
-  #   kind: SCHEDULED
-  #   schedule:
-  #     cron: "*/15 * * * *"
-  #     time_zone: Europe/Istanbul
-  #   github:
-  #     repo: <hesap>/rapidquiz-api
-  #     branch: main
-  #   dockerfile_path: Dockerfile
-  #   run_command: python manage.py expire_games
+  - name: expire-games
+    kind: SCHEDULED
+    schedule:
+      cron: "*/15 * * * *"
+      time_zone: Europe/Istanbul
+    github:
+      repo: <hesap>/rapidquiz-api
+      branch: main
+    dockerfile_path: Dockerfile
+    run_command: python manage.py expire_games

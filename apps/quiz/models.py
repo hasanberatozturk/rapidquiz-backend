@@ -232,8 +232,9 @@ class Score(models.Model):
     created_at = models.DateTimeField("kayıt zamanı", auto_now_add=True)
 
     class Meta:
-        # Tie-break order (docs §4): points, then lower total time, then older first.
-        ordering = ["category_id", "-points", "total_time_ms", "created_at"]
+        # Tie-break order (docs §4): points, then lower total time, then older first
+        # (id settles scores created in the same instant).
+        ordering = ["category_id", "-points", "total_time_ms", "created_at", "id"]
         verbose_name = "skor"
         verbose_name_plural = "skorlar"
         indexes = [
@@ -242,6 +243,7 @@ class Score(models.Model):
                 models.F("points").desc(),
                 "total_time_ms",
                 "created_at",
+                "id",
                 name="score_leaderboard_idx",
             ),
         ]
