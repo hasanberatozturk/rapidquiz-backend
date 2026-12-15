@@ -13,8 +13,24 @@ from apps.quiz.question_bank import QUESTIONS_DIR, load_categories
 pytestmark = pytest.mark.django_db
 
 ALL_SLUGS = {c.slug for c in load_categories()}
-BANK_SLUGS = {path.stem for path in QUESTIONS_DIR.glob("*.json")}
-NO_BANK_SLUG = sorted(ALL_SLUGS - BANK_SLUGS)[0]  # some category still without a bank file
+# Every category has a bank file now. To keep testing the "no bank file yet" path,
+# one bank is hidden from seed_questions unless a test is marked all_banks.
+NO_BANK_SLUG = "algoritma"
+BANK_SLUGS = {path.stem for path in QUESTIONS_DIR.glob("*.json")} - {NO_BANK_SLUG}
+
+
+@pytest.fixture(autouse=True)
+def hide_one_bank(request, monkeypatch):
+    if request.node.get_closest_marker("all_banks"):
+        return
+    from apps.quiz.management.commands import seed_questions
+
+    real = seed_questions.questions_file
+
+    def questions_file(slug):
+        return QUESTIONS_DIR / "__hidden__.json" if slug == NO_BANK_SLUG else real(slug)
+
+    monkeypatch.setattr(seed_questions, "questions_file", questions_file)
 
 
 def run(command: str, *args, **kwargs) -> tuple[str, str]:
@@ -207,3 +223,15 @@ def test_check_warns_on_difficulty_mix():
     _, err = run("check_questions")
 
     assert "zorluk dağılımı" in err
+
+
+@pytest.mark.all_banks
+def test_full_bank_passes_strict_check():
+    run("seed_questions")
+
+    out, err = run("check_questions", strict=True)
+
+    assert Category.objects.filter(is_active=True).count() == len(ALL_SLUGS)
+    assert Question.objects.count() == C.POOL_SIZE_PER_CATEGORY * len(ALL_SLUGS)
+    assert "Soru havuzu geçerli." in out
+    assert err == ""

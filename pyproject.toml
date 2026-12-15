@@ -23,7 +23,8 @@ known-first-party = ["apps", "config"]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py", "tests.py"]
 testpaths = ["tests", "apps"]
-addopts = "-ra"
+addopts = "-ra --strict-markers"
+markers = ["all_banks: seed_questions sees every question bank file (tests/test_commands.py)"]
 filterwarnings = ["ignore:No directory at:UserWarning:django.core.handlers.base"]
 
 [tool.coverage.run]

@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import os
 import shutil
 import subprocess
 from collections import Counter
@@ -32,9 +33,9 @@ def test_categories_file():
     assert all(category.name and category.color.startswith("#") for category in CATEGORIES)
 
 
-def test_every_bank_file_belongs_to_a_category():
+def test_every_category_has_a_bank_file():
     assert set(BANK_SLUGS) <= {category.slug for category in CATEGORIES}
-    assert {"python", "javascript", "veritabani", "ag-guvenlik"} <= set(BANK_SLUGS)
+    assert set(BANK_SLUGS) == {category.slug for category in CATEGORIES}
 
 
 @pytest.mark.parametrize("slug", BANK_SLUGS)
@@ -71,6 +72,8 @@ def _run_python(code: str) -> str:
 
 def _run_javascript(code: str) -> str:
     if NODE is None:
+        if os.environ.get("CI"):
+            pytest.fail("CI'da node bulunmalı")
         pytest.skip("node bulunamadı")
     result = subprocess.run(  # noqa: S603 - fixed binary, our own question bank
         [NODE, "-e", code], capture_output=True, text=True, encoding="utf-8", timeout=10
@@ -105,7 +108,12 @@ def _run_sql(code: str) -> str:
     return ", ".join(_format_sql_value(value) for value in rows[0])
 
 
-RUNNERS = {"python": _run_python, "javascript": _run_javascript, "veritabani": _run_sql}
+RUNNERS = {
+    "python": _run_python,
+    "javascript": _run_javascript,
+    "veritabani": _run_sql,
+    "algoritma": _run_python,
+}
 NEEDS_DB = {"veritabani"}
 
 CODE_QUESTIONS = [

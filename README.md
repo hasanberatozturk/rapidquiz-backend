@@ -40,8 +40,9 @@ The format is described at the top of `apps/quiz/question_bank.py`.
 - `python manage.py check_questions` verifies that every active category has exactly
   40 active questions with 4 choices and 1 correct answer (`--strict` also fails
   on warnings such as placeholders).
-- `pytest tests/test_question_bank.py` validates the files and runs every Python
-  code question to make sure the marked answer is the real output.
+- `pytest tests/test_question_bank.py` validates the files and runs every code
+  question to make sure the marked answer is the real output: Python and Algoritma
+  in-process, JavaScript with Node.js, SQL on the PostgreSQL test database.
 
 ## Checks
 
