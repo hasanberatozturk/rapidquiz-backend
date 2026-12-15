@@ -59,6 +59,9 @@ jobs:
           DATABASE_URL: postgres://rapidquiz:rapidquiz@localhost:5432/rapidquiz?sslmode=disable
         run: python manage.py check --deploy --fail-level WARNING
 
+      - name: OpenAPI schema is valid and warning-free
+        run: python manage.py spectacular --validate --fail-on-warn --file openapi.yml
+
       - name: Tests
         run: pytest --cov --cov-report=term-missing
 

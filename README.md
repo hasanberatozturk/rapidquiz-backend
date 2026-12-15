@@ -26,6 +26,26 @@ Copy `.env.example` to `.env` to override them.
 
 To run everything in containers instead: `docker compose up`.
 
+## API
+
+Base path `/api/v1/`; the OpenAPI schema is at `/api/schema/` and Swagger UI at
+`/api/docs/`. Every error has the body `{"error": {"code": "...", "message": "..."}}`.
+
+| Method and path | Auth | Purpose |
+| --- | --- | --- |
+| GET `/categories/` | – | Active categories with `question_count` |
+| GET `/categories/{slug}/leaderboard/` | – | Top 10 (cached 10 s) |
+| POST `/games/` | – | Start a game → `game_id`, `play_token`, `question_ids` (20/min per IP) |
+| GET `/games/{id}/current/` | Game | Current question; its timer starts on the first call |
+| POST `/games/{id}/answer/` | Game | `{"position", "choice_id"}` → result and the correct choice |
+| GET `/games/{id}/result/` | Game | Summary of a finished game |
+| POST `/games/{id}/submit/` | Game | `{"nickname"}` → rank (10/min per IP) |
+| GET `/health/` | – | Health check (database included) |
+
+Game endpoints need `Authorization: Game <play_token>`. Choice `id`s are display
+slots 1-4 of that game, not database ids. Clients keep the last game's
+`question_ids` and send them as `exclude_question_ids` when starting the next one.
+
 ## Question bank
 
 Questions live in `apps/quiz/fixtures/`: `categories.json` and one
