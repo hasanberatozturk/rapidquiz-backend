@@ -1,6 +1,6 @@
 # DigitalOcean App Platform spec for the API (docs §12).
 # Values in <...> are filled in when the app is created; secrets are set in the dashboard.
-name: rapidquiz-api
+name: rapidquiz-backend
 region: fra
 
 databases:
@@ -34,7 +34,7 @@ envs:
 services:
   - name: api
     github:
-      repo: <hesap>/rapidquiz-api
+      repo: <hesap>/rapidquiz-backend
       branch: main
       deploy_on_push: true
     dockerfile_path: Dockerfile
@@ -48,7 +48,7 @@ jobs:
   - name: migrate
     kind: PRE_DEPLOY
     github:
-      repo: <hesap>/rapidquiz-api
+      repo: <hesap>/rapidquiz-backend
       branch: main
     dockerfile_path: Dockerfile
     # Loads question bank categories that have no questions yet; admin edits are kept.
@@ -60,7 +60,7 @@ jobs:
       cron: "*/15 * * * *"
       time_zone: Europe/Istanbul
     github:
-      repo: <hesap>/rapidquiz-api
+      repo: <hesap>/rapidquiz-backend
       branch: main
     dockerfile_path: Dockerfile
     run_command: python manage.py expire_games

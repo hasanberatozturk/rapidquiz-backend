@@ -1,4 +1,4 @@
-# rapidquiz-api
+# rapidquiz-backend
 
 Rapid Quiz REST API — Django 5.2 LTS, Django REST Framework, PostgreSQL 18.
 Specification: [`docs/Rapid Quiz – Proje Dokümanı.md`](docs/Rapid%20Quiz%20%E2%80%93%20Proje%20Dok%C3%BCman%C4%B1.md)
