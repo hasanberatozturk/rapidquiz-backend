@@ -1,0 +1,51 @@
+# Production on the Droplet, next to the portfolio site. Values come from deploy/.env.
+name: rapidquiz-prod
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 5m, max-file: "3" }
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    # Small limits: the server has 1 GB of memory in total.
+    command: postgres -c shared_buffers=32MB -c max_connections=30 -c maintenance_work_mem=32MB
+    environment:
+      POSTGRES_DB: rapidquiz
+      POSTGRES_USER: rapidquiz
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes: ["pgdata:/var/lib/postgresql"]
+    mem_limit: 256m
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rapidquiz"]
+      interval: 5s
+      retries: 12
+
+  api:
+    build: ..
+    image: rapidquiz-backend:current
+    restart: unless-stopped
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+      DJANGO_ADMIN_URL: ${DJANGO_ADMIN_URL:?}
+      DATABASE_URL: postgres://rapidquiz:${DB_PASSWORD:?}@db:5432/rapidquiz
+      # The database is on this host's private Docker network and has no TLS.
+      DATABASE_SSL_REQUIRE: "False"
+      ALLOWED_HOSTS: ${API_DOMAIN:?}
+      CSRF_TRUSTED_ORIGINS: https://${API_DOMAIN:?}
+      CORS_ALLOWED_ORIGINS: https://${WEB_DOMAIN:?}
+      SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-3600}
+      # nginx always overwrites this header with the real client address.
+      CLIENT_IP_HEADER: HTTP_X_REAL_IP
+    # Only nginx on this host can reach it; 8000 belongs to the portfolio.
+    ports: ["127.0.0.1:8001:8080"]
+    mem_limit: 256m
+    logging: *logging
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:

@@ -1,60 +1,76 @@
-# Dağıtım rehberi (DigitalOcean App Platform)
+# Dağıtım rehberi
 
-İki ayrı uygulama kurulur: önce API (`rapidquiz-backend`), sonra web (`rapidquiz-frontend`).
-Tanımlar iki repodaki `.do/app.yaml` dosyalarındadır ve `main` dalını yayınlar.
-
-## 1. Hazırlık
-
-- DigitalOcean hesabı ve GitHub hesabının App Platform'a bağlanması (iki repoya erişim).
-- Alan adı. Dosyalardaki `rapidquiz.app` ve `api.rapidquiz.app` örnektir; her iki `app.yaml`
-  içinde kendi adınla değiştir. Aşağıdaki değerler birbirini tutmalıdır:
-
-| Değer | Nerede | Örnek |
+| Parça | Yer | Adres |
 | --- | --- | --- |
-| `ALLOWED_HOSTS` | API | `api.rapidquiz.app` |
-| `CSRF_TRUSTED_ORIGINS` | API | `https://api.rapidquiz.app` |
-| `CORS_ALLOWED_ORIGINS` | API | `https://rapidquiz.app` (sonunda `/` yok) |
-| `VITE_API_URL` | Web | `https://api.rapidquiz.app/api/v1` |
+| Web | App Platform, statik site | `https://quiz.hasanberatozturk.com` |
+| API ve PostgreSQL | Mevcut Droplet, Docker (`deploy/`) | `https://quiz-api.hasanberatozturk.com` |
 
-- Gizli değerler. Repoya yazılmaz, yalnızca panelde girilir:
-  - `DJANGO_SECRET_KEY`: `python -c "import secrets; print(secrets.token_urlsafe(60))"`
-  - `DJANGO_ADMIN_URL`: tahmin edilmesi zor bir yol, sonunda `/` ile.
+API, Droplet'te portfolyo sitesiyle aynı nginx'in arkasında, 127.0.0.1:8001'de çalışır.
+(`.do/app.yaml`, API'yi ileride App Platform'a taşımak için duruyor.)
 
-## 2. Veritabanı
+## 1. DNS
 
-`app.yaml` bir geliştirme veritabanı açar (`production: false`); deneme için yeterlidir.
-Gerçek yayın için yönetilen bir PostgreSQL 18 cluster'ı aç, sonra `production: true` ve
-`cluster_name` ver. Günlük yedek yalnızca yönetilen cluster'da vardır.
+DigitalOcean'da Networking > Domains > `hasanberatozturk.com`: `quiz-api` için Droplet'i
+gösteren bir A kaydı ekle. `quiz` kaydını web uygulamasına alan adı eklerken platform oluşturur.
 
-## 3. API
+## 2. API (Droplet konsolunda, root)
 
-1. `.do/app.yaml` tanımıyla uygulamayı oluştur, gizli değerleri panelde gir.
-2. Dağıtımdan önce `migrate` işi çalışır: tabloları kurar ve 200 soruyu yükler.
-   İlk dağıtım geliştirme veritabanında `permission denied for schema public` ile durursa
-   yeniden dağıt; platform bu izni dağıtım sırasında verir.
-3. Alan adını ekle, sertifikanın çıkmasını bekle.
-4. Konsolda yönetici hesabını aç: `python manage.py createsuperuser`
+```bash
+git clone https://github.com/hasanberatozturk/rapidquiz-backend.git /opt/rapidquiz-backend
+bash /opt/rapidquiz-backend/deploy/setup.sh
+```
 
-## 4. Web
+Betik 2 GB takas alanı açar, Docker'ı kurar, gizli değerleri `deploy/.env` içinde üretir,
+tabloları ve 200 soruyu yükler, nginx'e yeni bir site ekler ve sertifika alır. Portfolyonun
+dosyalarını ve nginx ayarını değiştirmez. Yarıda kalırsa yeniden çalıştırılabilir.
 
-`.do/app.yaml` tanımıyla uygulamayı oluştur ve alan adını ekle. `VITE_API_URL` derlenen
-dosyaya yazılır; değişirse yeniden dağıtmak gerekir.
+Yönetici hesabı:
 
-## 5. Yayın sonrası kontrol
+```bash
+cd /opt/rapidquiz-backend/deploy && docker compose exec api python manage.py createsuperuser
+```
 
-- [ ] `https://<api>/api/v1/health/` 200 dönüyor, yönlendirme döngüsü yok.
-- [ ] Web'de bir oyun baştan sona oynanıyor, skor tabloya düşüyor (CORS çalışıyor).
+## 3. Web
+
+`rapidquiz-frontend` reposunu App Platform'da statik site olarak ekle (`.do/app.yaml`).
+
+## 4. Kontrol
+
+- [ ] `https://quiz-api.hasanberatozturk.com/api/v1/health/` 200 dönüyor.
+- [ ] Portfolyo sitesi hâlâ açılıyor.
+- [ ] Web'de bir oyun baştan sona oynanıyor, skor tabloya düşüyor.
 - [ ] Soru sayfası yenilenince 404 gelmiyor.
 - [ ] Admin girişi çalışıyor, CSS yükleniyor.
-- [ ] Hız sınırı istemciyi ayırıyor: bir ağdan 1 dakikada 20'den fazla `POST /games/` 429
-      almalı, aynı anda başka bir ağdan (ör. mobil veri) oyun başlatılabilmeli. API istemciyi
-      `DO-Connecting-IP` başlığından tanır (`CLIENT_IP_HEADER`).
-- [ ] `expire-games` işi 15 dakikada bir başarıyla çalışıyor.
-- [ ] Yönetilen cluster'da bir yedek geri yüklenerek denendi.
-- [ ] CPU, bellek ve hata uyarıları ile `/api/v1/health/` için dış uptime kontrolü tanımlı.
-- [ ] HTTPS sorunsuzsa `SECURE_HSTS_SECONDS` satırı silindi (varsayılan 1 yıl).
+- [ ] Bir hafta sorunsuz geçince `deploy/.env` içinde `SECURE_HSTS_SECONDS=31536000` yapıldı.
 
-## Geri alma
+## Yeni sürüm yayınlama
 
-App Platform'da önceki dağıtıma "Rollback" ile dönülür. Migrasyonlar geri alınmaz; tablo
-silen ya da değiştiren bir migrasyonu iki ayrı dağıtıma böl.
+```bash
+cd /opt/rapidquiz-backend && git pull --ff-only && bash deploy/update.sh
+```
+
+Web, `main` dalına her birleştirmede kendiliğinden yayınlanır.
+
+## Yedek ve geri yükleme
+
+Her gece 03:30'da `/var/backups/rapidquiz` altına yedek alınır, 14 gün saklanır. Yedekler aynı
+sunucudadır: Droplet kaybolursa onlar da gider. Ara sıra bilgisayarına kopyala ya da Droplet
+yedeklerini (ücretli) aç.
+
+Geri yükleme mevcut veriyi yedektekiyle değiştirir:
+
+```bash
+cd /opt/rapidquiz-backend/deploy
+docker compose stop api
+docker compose exec -T db pg_restore -U rapidquiz -d rapidquiz --clean --if-exists < /var/backups/rapidquiz/DOSYA.dump
+docker compose start api
+```
+
+## Sorun giderme
+
+```bash
+cd /opt/rapidquiz-backend/deploy
+docker compose ps
+docker compose logs --tail 100 api
+grep rapidquiz /var/log/syslog | tail
+```

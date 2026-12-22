@@ -2,7 +2,7 @@
 .github
 .idea
 .vscode
-.env
+**/.env
 .venv
 venv
 __pycache__
@@ -13,3 +13,4 @@ __pycache__
 htmlcov
 staticfiles
 docs
+deploy

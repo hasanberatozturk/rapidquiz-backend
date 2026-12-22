@@ -12,7 +12,8 @@ DATABASES = {
     "default": dj_database_url.parse(
         env_str("DATABASE_URL", required=True),
         conn_max_age=60,
-        ssl_require=True,
+        # Off only when the database is on the same private network (deploy/compose.yml).
+        ssl_require=env_bool("DATABASE_SSL_REQUIRE", default=True),
     )
 }
 
