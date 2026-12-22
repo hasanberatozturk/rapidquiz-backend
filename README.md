@@ -74,6 +74,10 @@ pytest --cov
 CI (`.github/workflows/ci.yml`) also runs `makemigrations --check` and
 `check --deploy` with production settings, and builds the Docker image.
 
+## Deployment
+
+See [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 ## Settings
 
 | Module | Used by |

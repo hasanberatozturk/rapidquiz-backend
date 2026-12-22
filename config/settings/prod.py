@@ -25,11 +25,8 @@ SECURE_HSTS_SECONDS = env_int("SECURE_HSTS_SECONDS", default=31536000)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 
-# App Platform puts one proxy in front of the app (verify on the first deploy).
-REST_FRAMEWORK = {
-    **REST_FRAMEWORK,  # noqa: F405
-    "NUM_PROXIES": env_int("DRF_NUM_PROXIES", default=1) or None,
-}
+# Set by App Platform; X-Forwarded-For holds its ingress server, not the client.
+CLIENT_IP_HEADER = env_str("CLIENT_IP_HEADER", default="HTTP_DO_CONNECTING_IP")
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

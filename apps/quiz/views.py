@@ -6,9 +6,9 @@ from django.db.models import Count, Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.throttling import ClientIPScopedRateThrottle
 from apps.quiz import constants as C
 from apps.quiz.authentication import GameTokenAuthentication, HasGameToken
 from apps.quiz.exceptions import CategoryNotFound
@@ -94,7 +94,7 @@ class TokenGameView(GameView):
 
 
 class GameStartView(GameView):
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ClientIPScopedRateThrottle]
     throttle_scope = "game_start"
 
     @extend_schema(
@@ -188,7 +188,7 @@ class GameResultView(TokenGameView):
 
 
 class GameSubmitView(TokenGameView):
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ClientIPScopedRateThrottle]
     throttle_scope = "game_submit"
 
     @extend_schema(

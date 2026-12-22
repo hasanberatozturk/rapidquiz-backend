@@ -1,5 +1,5 @@
 # DigitalOcean App Platform spec for the API (docs §12).
-# Values in <...> are filled in when the app is created; secrets are set in the dashboard.
+# See docs/DEPLOY.md. Replace the domains and <gizli-...> values before use.
 name: rapidquiz-backend
 region: fra
 
@@ -27,6 +27,9 @@ envs:
     value: https://rapidquiz.app
   - key: CSRF_TRUSTED_ORIGINS
     value: https://api.rapidquiz.app
+  # One hour at first; remove this line (default: one year) once HTTPS is confirmed.
+  - key: SECURE_HSTS_SECONDS
+    value: "3600"
   - key: DJANGO_ADMIN_URL
     type: SECRET
     value: <gizli-admin-yolu>/
@@ -34,12 +37,12 @@ envs:
 services:
   - name: api
     github:
-      repo: <hesap>/rapidquiz-backend
+      repo: hasanberatozturk/rapidquiz-backend
       branch: main
       deploy_on_push: true
     dockerfile_path: Dockerfile
     http_port: 8080
-    instance_size_slug: basic-xxs
+    instance_size_slug: apps-s-1vcpu-0.5gb
     instance_count: 1
     health_check:
       http_path: /api/v1/health/
@@ -48,9 +51,11 @@ jobs:
   - name: migrate
     kind: PRE_DEPLOY
     github:
-      repo: <hesap>/rapidquiz-backend
+      repo: hasanberatozturk/rapidquiz-backend
       branch: main
     dockerfile_path: Dockerfile
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
     # Loads question bank categories that have no questions yet; admin edits are kept.
     run_command: sh -c "python manage.py migrate --noinput && python manage.py seed_questions --if-empty"
 
@@ -60,7 +65,9 @@ jobs:
       cron: "*/15 * * * *"
       time_zone: Europe/Istanbul
     github:
-      repo: <hesap>/rapidquiz-backend
+      repo: hasanberatozturk/rapidquiz-backend
       branch: main
     dockerfile_path: Dockerfile
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
     run_command: python manage.py expire_games

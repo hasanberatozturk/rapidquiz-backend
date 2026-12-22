@@ -19,4 +19,5 @@ RUN useradd --create-home appuser && chown -R appuser /app
 USER appuser
 
 EXPOSE 8080
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8080", "--workers", "3", "--access-logfile", "-"]
+# One process: rate limits and the leaderboard cache live in its memory.
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8080", "--workers", "1", "--threads", "8", "--access-logfile", "-"]
