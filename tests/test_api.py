@@ -150,19 +150,17 @@ def test_start_game_is_throttled(client, category, monkeypatch):
     assert_error(start(client), 429, "throttled")
 
 
-def test_throttle_uses_client_ip_behind_proxy(client, category, monkeypatch, settings):
+def test_throttle_uses_client_ip_header(client, category, monkeypatch, settings):
     monkeypatch.setitem(ScopedRateThrottle.THROTTLE_RATES, "game_start", "1/min")
-    from rest_framework.settings import api_settings
-
-    monkeypatch.setattr(api_settings, "NUM_PROXIES", 1)
+    settings.CLIENT_IP_HEADER = "HTTP_DO_CONNECTING_IP"
 
     def from_ip(ip):
         return client.post(
             f"{API}/games/",
             {"category": "python"},
             format="json",
-            HTTP_X_FORWARDED_FOR=ip,
-            REMOTE_ADDR="10.0.0.1",
+            HTTP_DO_CONNECTING_IP=ip,
+            HTTP_X_FORWARDED_FOR="10.0.0.1",
         )
 
     assert from_ip("1.1.1.1").status_code == 201

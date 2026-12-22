@@ -450,7 +450,7 @@ RUN useradd --create-home appuser && chown -R appuser /app
 USER appuser
 
 EXPOSE 8080
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8080", "--workers", "3", "--access-logfile", "-"]
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8080", "--workers", "1", "--threads", "8", "--access-logfile", "-"]
 ```
 
 - Bağımlılıklar koddan önce kopyalanır; kod değişince yalnızca son katman yeniden derlenir.
@@ -533,7 +533,7 @@ services:
       deploy_on_push: true
     dockerfile_path: Dockerfile
     http_port: 8080
-    instance_size_slug: basic-xxs
+    instance_size_slug: apps-s-1vcpu-0.5gb
     instance_count: 1
     health_check:
       http_path: /api/v1/health/
@@ -606,14 +606,14 @@ Node.js sürümü `package.json` içindeki `engines.node` alanıyla sabitlenir. 
 
 - Production için ayrı yönetilen cluster kullanılır; erişim yalnızca API uygulamasına açılır (trusted sources).
 - Yönetilen cluster günlük otomatik yedek alır; yayından önce bir kez geri yükleme provası yapılır.
-- Bağlantı sayısı düşüktür (instance başına en fazla gunicorn worker sayısı); yük artarsa connection pool açılır.
+- Bağlantı sayısı düşüktür (instance başına en fazla gunicorn thread sayısı); yük artarsa connection pool açılır.
 
 **Ölçekleme ve izleme**
 
-- API durumsuzdur, oyun durumu veritabanındadır; yük artarsa `instance_count` artırılır. Başlangıç boyutu `basic-xxs` olup metriklere göre büyütülür.
-- Gunicorn worker sayısı instance'ın CPU'suna göre 2–3 tutulur; bellek yetmezse düşürülür.
+- API durumsuzdur, oyun durumu veritabanındadır; yük artarsa `instance_count` artırılır. Başlangıç boyutu `apps-s-1vcpu-0.5gb` olup metriklere göre büyütülür.
+- Gunicorn tek worker ve 8 thread ile çalışır: hız sınırı sayaçları ve skor tablosu önbelleği süreç belleğindedir, birden fazla worker sınırları o oranda gevşetir. `instance_count` artırılırsa ortak önbellek (ör. Redis) eklenir.
 - Loglar stdout'tan App Platform log ekranına akar. CPU, bellek ve hata oranı için uyarı tanımlanır; ayrıca dışarıdan bir uptime kontrolü `/api/v1/health/` adresini izler.
-- Skor tablosunun 10 saniyelik önbelleği her instance'ta bellek içi tutulur; birden fazla instance'ta en fazla 10 saniyelik fark kabul edilir, Redis gerekmez.
+- Skor tablosunun 10 saniyelik önbelleği her instance'ta bellek içi tutulur; birden fazla instance'ta en fazla 10 saniyelik fark kabul edilir.
 
 **Dağıtım kontrol listesi**
 
